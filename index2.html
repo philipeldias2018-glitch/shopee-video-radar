@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+BASE_DIR="shopee_video_radar"
+mkdir -p "$BASE_DIR"/{clips,vozes,musicas,saida}
+
+# 1. Cria o CSV inicial alinhado ao app
+cat <<'EOF' > "$BASE_DIR/itens_dia.csv"
+id,item,categoria,link_afiliado,duracao_s,clipe_base,audio_narracao,musica_fundo
+101,Organizador Acrilico Bancada,Casa,https://s.shopee.com.br/exemplo1,12,clip_101.mp4,voz_101_a.mp3,bg_suave.mp3
+102,Mini Seladora Portatil,Utilidades,https://s.shopee.com.br/exemplo2,15,clip_102.mp4,voz_102_a.mp3,bg_suave.mp3
+EOF
+
+# 2. Cria o gerador de mídias de teste (para validar sem depender de arquivos externos)
+cat <<'EOF' > "$BASE_DIR/gerar_midias_teste.sh"
+#!/usr/bin/env bash
+set -euo pipefail
+
+ffmpeg -y -loglevel error -f lavfi -i "color=c=#2563EB:s=720x1280:d=12" -c:v libx264 -pix_fmt yuv420p clips/clip_101.mp4
+ffmpeg -y -loglevel error -f lavfi -i "color=c=#7C3AED:s=720x1280:d=15" -c:v libx264 -pix_fmt yuv420p clips/clip_102.mp4
+
+ffmpeg -y -loglevel error -f lavfi -i "sine=frequency=440:duration=12" -c:a libmp3lame -b:a 128k vozes/voz_101_a.mp3
+ffmpeg -y -loglevel error -f lavfi -i "sine=frequency=520:duration=15" -c:a libmp3lame -b:a 128k vozes/voz_102_a.mp3
+ffmpeg -y -loglevel error -f lavfi -i "sine=frequency=220:duration=15" -c:a libmp3lame -b:a 128k musicas/bg_suave.mp3
+
+echo "Mídias de teste criadas em clips/, vozes/ e musicas/."
+EOF
+
+# 3. Cria o renderizador em lote (9:16, 720p MP4 H.264, tela limpa)
+cat <<'EOF' > "$BASE_DIR/render_lote.sh"
+#!/usr/bin/env bash
+set -euo pipefail
+
+CSV="itens_dia.csv"
+mkdir -p saida
+
+if [[ ! -f "$CSV" ]]; then
+  echo "Erro: arquivo $CSV não encontrado."
+  exit 1
+fi
+
+tail -n +2 "$CSV" | tr -d '\r' | while IFS=',' read -r id item categoria link duracao clipe voz musica; do
+  [[ -z "$id" ]] && continue
+
+  clipe_path="clips/${clipe}"
+  voz_path="vozes/${voz}"
+  musica_path="musicas/${musica}"
+  out="saida/${id}_shopee_tiktok_720p.mp4"
+
+  for f in "$clipe_path" "$voz_path" "$musica_path"; do
+    if [[ ! -f "$f" ]]; then
+      echo "Pulando ID $id ($item): arquivo ausente -> $f"
+      continue 2
+    fi
+  done
+
+  ffmpeg -y -loglevel error \
+    -stream_loop -1 -i "$clipe_path" \
+    -i "$voz_path" \
+    -stream_loop -1 -i "$musica_path" \
+    -filter_complex "
+      [0:v]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1[v];
+      [1:a]volume=1.0[a_voz];
+      [2:a]volume=0.14[a_bg];
+      [a_voz][a_bg]amix=inputs=2:duration=first:dropout_transition=2[a]
+    " \
+    -map "[v]" -map "[a]" \
+    -t "${duracao}" \
+    -c:v libx264 -preset fast -crf 23 -pix_fmt yuv420p \
+    -c:a aac -b:a 128k \
+    -movflags +faststart \
+    "$out"
+
+  echo "OK -> $out | $item | Link: $link"
+done
+EOF
+
+chmod +x "$BASE_DIR/gerar_midias_teste.sh" "$BASE_DIR/render_lote.sh"
+
+echo "Estrutura criada em: ./$BASE_DIR/"
+echo "Coloque o arquivo shopee_video_radar.html dentro de ./$BASE_DIR/ para manter tudo junto."
