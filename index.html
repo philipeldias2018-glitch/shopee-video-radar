@@ -1,81 +1,440 @@
-#!/usr/bin/env bash
-set -euo pipefail
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shopee Video Radar</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --accent: #7c3aed;
+      --success: #16a34a;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 40px;
+    }
+    header {
+      background: linear-gradient(135deg, #1d4ed8, #6d28d9);
+      padding: 18px 20px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.3);
+    }
+    header h1 { margin: 0; font-size: 1.35rem; }
+    header p { margin: 4px 0 0; font-size: 0.85rem; opacity: 0.9; }
+    .container { max-width: 900px; margin: 0 auto; padding: 16px; }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 9px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-primary { background: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-gemini { background: #2563eb; }
+    .btn-muse { background: #7c3aed; }
+    .btn-yt { background: #dc2626; }
+    .btn-flow { background: #0d9488; }
+    .btn-success { background: var(--success); }
+    .btn-danger { background: var(--danger); }
+    .btn-ghost { background: #334155; color: #f1f5f9; }
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .badge {
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #334155;
+      color: #e2e8f0;
+      margin-right: 6px;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #16a34a;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      display: none;
+      z-index: 999;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container" style="padding:0;">
+      <h1>Shopee Video Radar</h1>
+      <p>Painel 9:16 vertical • 720p H.264 • Tela limpa (sem texto) • 10–15s</p>
+    </div>
+  </header>
 
-BASE_DIR="shopee_video_radar"
-mkdir -p "$BASE_DIR"/{clips,vozes,musicas,saida}
+  <div class="container">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="openTab('videos', this)">Vídeos & Atalhos</button>
+      <button class="tab-btn" onclick="openTab('novo', this)">+ Novo Vídeo</button>
+      <button class="tab-btn" onclick="openTab('plataformas', this)">Plataformas & Links</button>
+      <button class="tab-btn" onclick="openTab('backup', this)">Backup & Sync</button>
+    </div>
 
-# 1. Cria o CSV inicial alinhado ao app
-cat <<'EOF' > "$BASE_DIR/itens_dia.csv"
-id,item,categoria,link_afiliado,duracao_s,clipe_base,audio_narracao,musica_fundo
-101,Organizador Acrilico Bancada,Casa,https://s.shopee.com.br/exemplo1,12,clip_101.mp4,voz_101_a.mp3,bg_suave.mp3
-102,Mini Seladora Portatil,Utilidades,https://s.shopee.com.br/exemplo2,15,clip_102.mp4,voz_102_a.mp3,bg_suave.mp3
-EOF
+    <!-- LISTA DE VÍDEOS -->
+    <div id="tab-videos" class="panel active">
+      <div id="lista-videos"></div>
+    </div>
 
-# 2. Cria o gerador de mídias de teste (para validar sem depender de arquivos externos)
-cat <<'EOF' > "$BASE_DIR/gerar_midias_teste.sh"
-#!/usr/bin/env bash
-set -euo pipefail
+    <!-- NOVO VÍDEO -->
+    <div id="tab-novo" class="panel">
+      <div class="card">
+        <h3 style="margin-top:0;">Cadastrar Produto</h3>
+        <form id="form-video">
+          <div class="form-grid">
+            <div>
+              <label>Nome do Produto</label>
+              <input id="prod-nome" required placeholder="Ex: Mini Seladora Portátil" />
+            </div>
+            <div>
+              <label>Categoria</label>
+              <input id="prod-cat" placeholder="Ex: Casa / Utilidades" />
+            </div>
+            <div>
+              <label>Duração (segundos)</label>
+              <select id="prod-dur">
+                <option value="10">10 segundos</option>
+                <option value="12" selected>12 segundos</option>
+                <option value="15">15 segundos</option>
+              </select>
+            </div>
+            <div>
+              <label>Link Afiliado Shopee</label>
+              <input id="prod-link" type="url" placeholder="https://s.shopee.com.br/..." />
+            </div>
+          </div>
+          <div style="margin-top:10px;">
+            <label>Observações / Destaque principal</label>
+            <textarea id="prod-obs" rows="2" placeholder="Ex: Fecha embalagem em 2 segundos, compacto, ótimo custo-benefício"></textarea>
+          </div>
+          <div class="actions-row">
+            <button type="submit" class="btn btn-primary">Salvar Produto</button>
+          </div>
+        </form>
+      </div>
+    </div>
 
-ffmpeg -y -loglevel error -f lavfi -i "color=c=#2563EB:s=720x1280:d=12" -c:v libx264 -pix_fmt yuv420p clips/clip_101.mp4
-ffmpeg -y -loglevel error -f lavfi -i "color=c=#7C3AED:s=720x1280:d=15" -c:v libx264 -pix_fmt yuv420p clips/clip_102.mp4
+    <!-- PLATAFORMAS -->
+    <div id="tab-plataformas" class="panel">
+      <div class="card">
+        <h3 style="margin-top:0;">Links das Plataformas (1 Clique)</h3>
+        <div style="display:grid; gap:10px;">
+          <div>
+            <label>Gemini</label>
+            <input id="url-gemini" type="url" />
+          </div>
+          <div>
+            <label>Muse</label>
+            <input id="url-muse" type="url" />
+          </div>
+          <div>
+            <label>YouTube Create</label>
+            <input id="url-yt" type="url" />
+          </div>
+          <div>
+            <label>Flow</label>
+            <input id="url-flow" type="url" />
+          </div>
+        </div>
+        <div class="actions-row">
+          <button class="btn btn-success" onclick="salvarUrls()">Salvar Links</button>
+        </div>
+      </div>
+    </div>
 
-ffmpeg -y -loglevel error -f lavfi -i "sine=frequency=440:duration=12" -c:a libmp3lame -b:a 128k vozes/voz_101_a.mp3
-ffmpeg -y -loglevel error -f lavfi -i "sine=frequency=520:duration=15" -c:a libmp3lame -b:a 128k vozes/voz_102_a.mp3
-ffmpeg -y -loglevel error -f lavfi -i "sine=frequency=220:duration=15" -c:a libmp3lame -b:a 128k musicas/bg_suave.mp3
+    <!-- BACKUP -->
+    <div id="tab-backup" class="panel">
+      <div class="card">
+        <h3 style="margin-top:0;">Backup & Sincronização (JSON)</h3>
+        <p style="font-size:0.85rem; color:var(--muted);">
+          Como os dados ficam salvos neste navegador, exporte o JSON para passar a fila entre o Galaxy A36 e o iPhone.
+        </p>
+        <div class="actions-row">
+          <button class="btn btn-primary" onclick="exportarJSON()">Exportar Backup (JSON)</button>
+          <label class="btn btn-ghost" style="margin:0; cursor:pointer;">
+            Importar Backup (JSON)
+            <input type="file" accept=".json" onchange="importarJSON(event)" style="display:none;" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
 
-echo "Mídias de teste criadas em clips/, vozes/ e musicas/."
-EOF
+  <div id="toast" class="toast">Copiado!</div>
 
-# 3. Cria o renderizador em lote (9:16, 720p MP4 H.264, tela limpa)
-cat <<'EOF' > "$BASE_DIR/render_lote.sh"
-#!/usr/bin/env bash
-set -euo pipefail
+  <script>
+    const STORAGE_ITEMS = 'shopee_radar_items_v1';
+    const STORAGE_URLS = 'shopee_radar_urls_v1';
 
-CSV="itens_dia.csv"
-mkdir -p saida
+    const DEFAULT_URLS = {
+      gemini: 'https://gemini.google.com/',
+      muse: 'https://muse.ai/',
+      yt: 'https://www.youtube.com/create',
+      flow: 'https://labs.google/fx/tools/flow'
+    };
 
-if [[ ! -f "$CSV" ]]; then
-  echo "Erro: arquivo $CSV não encontrado."
-  exit 1
-fi
+    const DEFAULT_ITEMS = [
+      {
+        id: 101,
+        nome: 'Organizador Acrílico Bancada',
+        categoria: 'Casa',
+        duracao: '12',
+        link: 'https://s.shopee.com.br/exemplo1',
+        obs: 'Deixa maquiagem e skincare organizados, transparente e fácil de limpar'
+      }
+    ];
 
-tail -n +2 "$CSV" | tr -d '\r' | while IFS=',' read -r id item categoria link duracao clipe voz musica; do
-  [[ -z "$id" ]] && continue
+    function getItems() {
+      const raw = localStorage.getItem(STORAGE_ITEMS);
+      return raw ? JSON.parse(raw) : DEFAULT_ITEMS;
+    }
 
-  clipe_path="clips/${clipe}"
-  voz_path="vozes/${voz}"
-  musica_path="musicas/${musica}"
-  out="saida/${id}_shopee_tiktok_720p.mp4"
+    function saveItems(items) {
+      localStorage.setItem(STORAGE_ITEMS, JSON.stringify(items));
+      renderItems();
+    }
 
-  for f in "$clipe_path" "$voz_path" "$musica_path"; do
-    if [[ ! -f "$f" ]]; then
-      echo "Pulando ID $id ($item): arquivo ausente -> $f"
-      continue 2
-    fi
-  done
+    function getUrls() {
+      const raw = localStorage.getItem(STORAGE_URLS);
+      return raw ? { ...DEFAULT_URLS, ...JSON.parse(raw) } : DEFAULT_URLS;
+    }
 
-  ffmpeg -y -loglevel error \
-    -stream_loop -1 -i "$clipe_path" \
-    -i "$voz_path" \
-    -stream_loop -1 -i "$musica_path" \
-    -filter_complex "
-      [0:v]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1[v];
-      [1:a]volume=1.0[a_voz];
-      [2:a]volume=0.14[a_bg];
-      [a_voz][a_bg]amix=inputs=2:duration=first:dropout_transition=2[a]
-    " \
-    -map "[v]" -map "[a]" \
-    -t "${duracao}" \
-    -c:v libx264 -preset fast -crf 23 -pix_fmt yuv420p \
-    -c:a aac -b:a 128k \
-    -movflags +faststart \
-    "$out"
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      setTimeout(() => (t.style.display = 'none'), 2200);
+    }
 
-  echo "OK -> $out | $item | Link: $link"
-done
-EOF
+    function copyAndOpen(text, url, label) {
+      navigator.clipboard.writeText(text).then(() => {
+        showToast(`Prompt ${label} copiado!`);
+        if (url) window.open(url, '_blank');
+      }).catch(() => {
+        prompt(`Copie o prompt para ${label}:`, text);
+        if (url) window.open(url, '_blank');
+      });
+    }
 
-chmod +x "$BASE_DIR/gerar_midias_teste.sh" "$BASE_DIR/render_lote.sh"
+    function openTab(tabName, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + tabName).classList.add('active');
+      btn.classList.add('active');
+    }
 
-echo "Estrutura criada em: ./$BASE_DIR/"
-echo "Coloque o arquivo shopee_video_radar.html dentro de ./$BASE_DIR/ para manter tudo junto."
+    function buildPrompts(item) {
+      return {
+        gemini: `Crie o pacote de vídeo vertical para Shopee e TikTok do produto abaixo:\n- Produto: ${item.nome}\n- Categoria: ${item.categoria || 'Geral'}\n- Duração: ${item.duracao} segundos\n- Link afiliado: ${item.link || '-'}\n- Destaque: ${item.obs || '-'}\n\nRegras: formato 9:16 vertical, 720p MP4 H.264, tela limpa (SEM texto na tela), narração natural.\nMe entregue:\n1) 3 ganchos de abertura (0-2s)\n2) Texto exato da narração (${item.duracao}s)\n3) Prompt visual realista para Flow/Muse\n4) Linha pronta para o itens_dia.csv`,
+        muse: `Vídeo vertical 9:16 realista de ${item.duracao}s destacando o produto "${item.nome}" (${item.categoria || 'Geral'}). Destaque visual: ${item.obs || 'uso prático no dia a dia'}. Regra obrigatória: tela 100% limpa, SEM texto na tela, SEM legendas, movimento suave de câmera, iluminação natural, pronto para exportar em 720p MP4 H.264.`,
+        yt: `Checklist YouTube Create (${item.nome}):\n- Duração: ${item.duracao}s | Proporção: 9:16 vertical\n- Exportação: 720p MP4 (H.264)\n- Visual: tela limpa, SEM texto na tela\n- Destaque na narração: ${item.obs || 'praticidade e uso real'}\n- Link Shopee: ${item.link || '-'}`,
+        flow: `Animação realista em vídeo vertical 9:16 (${item.duracao}s) do produto "${item.nome}" em uso real. Foco: ${item.obs || 'detalhes limpos e acabamento'}. Câmera suave, iluminação realista de ambiente interno, enquadramento centralizado. Sem texto, sem legendas, sem marca d'água.`
+      };
+    }
+
+    function triggerPlatform(id, platform) {
+      const item = getItems().find(x => x.id === id);
+      if (!item) return;
+      const prompts = buildPrompts(item);
+      const urls = getUrls();
+      const map = {
+        gemini: ['Gemini', prompts.gemini, urls.gemini],
+        muse: ['Muse', prompts.muse, urls.muse],
+        yt: ['YouTube Create', prompts.yt, urls.yt],
+        flow: ['Flow', prompts.flow, urls.flow]
+      };
+      const [label, text, url] = map[platform];
+      copyAndOpen(text, url, label);
+    }
+
+    function deleteItem(id) {
+      if (!confirm('Remover este produto da fila?')) return;
+      saveItems(getItems().filter(x => x.id !== id));
+    }
+
+    function copyLink(link) {
+      if (!link) return showToast('Sem link cadastrado.');
+      navigator.clipboard.writeText(link).then(() => showToast('Link Shopee copiado!'));
+    }
+
+    function renderItems() {
+      const container = document.getElementById('lista-videos');
+      const items = getItems();
+      if (!items.length) {
+        container.innerHTML = '<div class="card"><p style="margin:0;color:var(--muted);">Nenhum produto cadastrado ainda. Use a aba "+ Novo Vídeo".</p></div>';
+        return;
+      }
+      container.innerHTML = items.map(item => `
+        <div class="card">
+          <div class="item-header">
+            <div>
+              <h3 style="margin:0 0 6px;">${item.nome}</h3>
+              <span class="badge">${item.categoria || 'Geral'}</span>
+              <span class="badge">${item.duracao}s • 9:16</span>
+              <span class="badge">720p H.264</span>
+            </div>
+            <button class="btn btn-danger" onclick="deleteItem(${item.id})">Excluir</button>
+          </div>
+          ${item.obs ? `<p style="font-size:0.86rem;color:var(--muted);margin:10px 0 0;">${item.obs}</p>` : ''}
+          <div class="actions-row">
+            <button class="btn btn-gemini" onclick="triggerPlatform(${item.id}, 'gemini')">Gemini</button>
+            <button class="btn btn-muse" onclick="triggerPlatform(${item.id}, 'muse')">Muse</button>
+            <button class="btn btn-yt" onclick="triggerPlatform(${item.id}, 'yt')">YouTube Create</button>
+            <button class="btn btn-flow" onclick="triggerPlatform(${item.id}, 'flow')">Flow</button>
+            <button class="btn btn-ghost" onclick="copyLink('${item.link || ''}')">Copiar Link</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('form-video').addEventListener('submit', e => {
+      e.preventDefault();
+      const items = getItems();
+      const newItem = {
+        id: Date.now(),
+        nome: document.getElementById('prod-nome').value.trim(),
+        categoria: document.getElementById('prod-cat').value.trim(),
+        duracao: document.getElementById('prod-dur').value,
+        link: document.getElementById('prod-link').value.trim(),
+        obs: document.getElementById('prod-obs').value.trim()
+      };
+      items.unshift(newItem);
+      saveItems(items);
+      e.target.reset();
+      showToast('Produto salvo!');
+      openTab('videos', document.querySelectorAll('.tab-btn')[0]);
+    });
+
+    function loadUrlsForm() {
+      const urls = getUrls();
+      document.getElementById('url-gemini').value = urls.gemini;
+      document.getElementById('url-muse').value = urls.muse;
+      document.getElementById('url-yt').value = urls.yt;
+      document.getElementById('url-flow').value = urls.flow;
+    }
+
+    function salvarUrls() {
+      const urls = {
+        gemini: document.getElementById('url-gemini').value.trim() || DEFAULT_URLS.gemini,
+        muse: document.getElementById('url-muse').value.trim() || DEFAULT_URLS.muse,
+        yt: document.getElementById('url-yt').value.trim() || DEFAULT_URLS.yt,
+        flow: document.getElementById('url-flow').value.trim() || DEFAULT_URLS.flow
+      };
+      localStorage.setItem(STORAGE_URLS, JSON.stringify(urls));
+      showToast('Links atualizados!');
+    }
+
+    function exportarJSON() {
+      const payload = { items: getItems(), urls: getUrls() };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'shopee_video_radar_backup.json';
+      a.click();
+    }
+
+    function importarJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (Array.isArray(data.items)) localStorage.setItem(STORAGE_ITEMS, JSON.stringify(data.items));
+          if (data.urls) localStorage.setItem(STORAGE_URLS, JSON.stringify(data.urls));
+          loadUrlsForm();
+          renderItems();
+          showToast('Backup importado com sucesso!');
+        } catch {
+          alert('Arquivo JSON inválido.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    loadUrlsForm();
+    renderItems();
+  </script>
+</body>
+</html>
