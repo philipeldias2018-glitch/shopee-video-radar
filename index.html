@@ -94,7 +94,7 @@
     </div>
 
     <div class="status-bar">
-      <span id="sync-status">Conectando...</span>
+      <span id="sync-status">A conectar...</span>
       <button class="btn btn-ghost" onclick="exportarCSV()">Baixar itens_dia.csv</button>
     </div>
 
@@ -136,7 +136,7 @@
           </div>
           <div class="actions-row">
             <button type="button" class="btn btn-muse" onclick="inserirPromptPadrao()">Inserir Prompt Padrão</button>
-            <button type="submit" class="btn btn-primary">Salvar na Nuvem</button>
+            <button type="submit" id="btn-salvar-nuvem" class="btn btn-primary">Salvar na Nuvem</button>
           </div>
         </form>
       </div>
@@ -145,7 +145,7 @@
     <!-- CONFIGURAÇÕES -->
     <div id="tab-config" class="panel">
       <div class="card">
-        <h3 style="margin-top:0;">Chaves de API (salvas apenas neste navegador)</h3>
+        <h3 style="margin-top:0;">Chaves de API (guardadas apenas neste navegador)</h3>
         <div style="display:grid; gap:10px;">
           <div>
             <label>Supabase Project URL</label>
@@ -153,11 +153,11 @@
           </div>
           <div>
             <label>Supabase Publishable Key (sb_publishable_...)</label>
-            <input id="cfg-sb-key" type="password" placeholder="Cole aqui sua Publishable key" />
+            <input id="cfg-sb-key" type="password" placeholder="Cole aqui a sua Publishable key" />
           </div>
         </div>
         <div class="actions-row">
-          <button class="btn btn-success" onclick="salvarConfig()">Salvar e Conectar</button>
+          <button class="btn btn-success" onclick="salvarConfig()">Guardar e Ligar</button>
         </div>
       </div>
 
@@ -170,7 +170,7 @@
           <div><label>Flow</label><input id="url-flow" type="url" /></div>
         </div>
         <div class="actions-row">
-          <button class="btn btn-success" onclick="salvarUrls()">Salvar Links</button>
+          <button class="btn btn-success" onclick="salvarUrls()">Guardar Links</button>
         </div>
       </div>
     </div>
@@ -235,7 +235,7 @@
       const t = document.getElementById('toast');
       t.textContent = msg;
       t.style.display = 'block';
-      setTimeout(() => (t.style.display = 'none'), 2400);
+      setTimeout(() => (t.style.display = 'none'), 2600);
     }
 
     function openTab(tabName, btn) {
@@ -265,17 +265,18 @@
       const sbKey = (cfg.sbKey || '').trim();
 
       if (!sbKey) {
+        supabaseClient = null;
         setStatus('Modo local — cole a Publishable key em Configurações (API)');
         loadLocalItems();
         return;
       }
 
-      setStatus('Conectando ao Supabase...');
+      setStatus('A ligar ao Supabase...');
 
       let settled = false;
       const timer = setTimeout(() => {
         if (!settled) {
-          setStatus('Tempo esgotado ao conectar — verifique rede/extensões ou chave');
+          setStatus('Tempo esgotado ao ligar — verifique rede/extensões ou chave');
         }
       }, 8000);
 
@@ -294,7 +295,7 @@
 
         settled = true;
         clearTimeout(timer);
-        setStatus('Conectado ao Supabase (aguardando Realtime...)');
+        setStatus('Ligado ao Supabase (a aguardar Realtime...)');
 
         realtimeChannel = supabaseClient
           .channel('produtos-sync')
@@ -305,7 +306,7 @@
             if (status === 'SUBSCRIBED') {
               setStatus('Sincronizado em tempo real (Supabase)');
             } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-              setStatus('Conectado ao Supabase (Realtime offline)');
+              setStatus('Ligado ao Supabase (Realtime offline)');
             }
           });
       } catch (err) {
@@ -394,9 +395,12 @@
       if (!confirm('Remover este produto da fila?')) return;
       if (supabaseClient) {
         const { error } = await supabaseClient.from('produtos').delete().eq('id', id);
-        if (error) return showToast('Erro ao excluir: ' + error.message);
+        if (error) {
+          alert('Erro ao excluir no Supabase: ' + error.message);
+          return showToast('Erro ao excluir: ' + error.message);
+        }
         showToast('Excluído da nuvem!');
-        loadItems();
+        await loadItems();
       } else {
         currentItems = currentItems.filter(x => x.id !== id);
         localStorage.setItem(STORAGE_LOCAL_ITEMS, JSON.stringify(currentItems));
@@ -407,7 +411,7 @@
     function renderItems() {
       const container = document.getElementById('lista-videos');
       if (!currentItems.length) {
-        container.innerHTML = '<div class="card"><p style="margin:0;color:var(--muted);">Nenhum produto na fila. Use a aba "+ Novo Vídeo".</p></div>';
+        container.innerHTML = '<div class="card"><p style="margin:0;color:var(--muted);">Nenhum produto na fila. Use o separador "+ Novo Vídeo".</p></div>';
         return;
       }
       container.innerHTML = currentItems.map(item => `
@@ -435,10 +439,12 @@
 
     document.getElementById('form-video').addEventListener('submit', async e => {
       e.preventDefault();
+      const btnSalvar = document.getElementById('btn-salvar-nuvem');
       const nome = document.getElementById('prod-nome').value.trim();
       const cat = document.getElementById('prod-cat').value.trim();
       const dur = Number(document.getElementById('prod-dur').value) || 12;
       const obsRaw = document.getElementById('prod-obs').value.trim();
+
       const payload = {
         nome,
         categoria: cat || 'Geral',
@@ -447,24 +453,49 @@
         obs: obsRaw || buildDefaultObs(nome, cat, dur)
       };
 
-      if (supabaseClient) {
-        const { error } = await supabaseClient.from('produtos').insert([payload]);
-        if (error) {
-          console.error('Supabase insert error:', error);
-          alert('Erro ao salvar no Supabase: ' + error.message);
-          return showToast('Erro ao salvar no Supabase: ' + error.message);
-        }
-        showToast('Salvo na nuvem!');
-        await loadItems();
-      } else {
-        payload.id = Date.now();
-        currentItems.unshift(payload);
-        localStorage.setItem(STORAGE_LOCAL_ITEMS, JSON.stringify(currentItems));
-        renderItems();
-        showToast('Salvo localmente!');
+      if (btnSalvar) {
+        btnSalvar.disabled = true;
+        btnSalvar.textContent = 'A guardar...';
       }
-      e.target.reset();
-      openTab('videos', document.querySelectorAll('.tab-btn')[0]);
+
+      try {
+        if (supabaseClient) {
+          const { data, error } = await supabaseClient
+            .from('produtos')
+            .insert([payload])
+            .select();
+
+          if (error) {
+            console.error('Supabase insert error:', error);
+            const detalhes = [error.message, error.details, error.hint].filter(Boolean).join(' | ');
+            alert('Erro ao guardar no Supabase: ' + detalhes);
+            showToast('Erro ao guardar no Supabase');
+            return;
+          }
+
+          if (!data || !data.length) {
+            alert('O pedido terminou sem devolver registo. Verifique a política RLS de INSERT/SELECT na tabela produtos.');
+            return;
+          }
+
+          showToast('Guardado na nuvem!');
+          await loadItems();
+        } else {
+          payload.id = Date.now();
+          currentItems.unshift(payload);
+          localStorage.setItem(STORAGE_LOCAL_ITEMS, JSON.stringify(currentItems));
+          renderItems();
+          showToast('Guardado localmente!');
+        }
+
+        e.target.reset();
+        openTab('videos', document.querySelectorAll('.tab-btn')[0]);
+      } finally {
+        if (btnSalvar) {
+          btnSalvar.disabled = false;
+          btnSalvar.textContent = 'Salvar na Nuvem';
+        }
+      }
     });
 
     function exportarCSV() {
@@ -498,7 +529,7 @@
       };
       document.getElementById('cfg-sb-url').value = cfg.sbUrl;
       localStorage.setItem(STORAGE_CFG, JSON.stringify(cfg));
-      showToast('Configurações salvas!');
+      showToast('Configurações guardadas!');
       initSupabase();
     }
 
