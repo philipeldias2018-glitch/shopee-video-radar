@@ -131,11 +131,11 @@
             </div>
           </div>
           <div style="margin-top:10px;">
-            <label>Observações / Roteiro & Prompt (preenchido automático pela IA se configurado)</label>
+            <label>Observações / Roteiro & Prompt (se deixar vazio, aplica o padrão automaticamente)</label>
             <textarea id="prod-obs" rows="4" placeholder="Ex: Fecha embalagem em 2 segundos, compacto, ótimo custo-benefício"></textarea>
           </div>
           <div class="actions-row">
-            <button type="button" id="btn-gerar-ia" class="btn btn-muse" onclick="gerarPromptIA()">Gerar Prompt com IA (Gemini)</button>
+            <button type="button" class="btn btn-muse" onclick="inserirPromptPadrao()">Inserir Prompt Padrão</button>
             <button type="submit" class="btn btn-primary">Salvar na Nuvem</button>
           </div>
         </form>
@@ -154,10 +154,6 @@
           <div>
             <label>Supabase Publishable Key (sb_publishable_...)</label>
             <input id="cfg-sb-key" type="password" placeholder="Cole aqui sua Publishable key" />
-          </div>
-          <div>
-            <label>Gemini API Key (opcional, para gerar prompts automáticos)</label>
-            <input id="cfg-gemini-key" type="password" placeholder="AIza..." />
           </div>
         </div>
         <div class="actions-row">
@@ -189,8 +185,7 @@
 
     const DEFAULT_CFG = {
       sbUrl: 'https://uybyfpbtdsqxeueutxyy.supabase.co',
-      sbKey: '',
-      geminiKey: ''
+      sbKey: ''
     };
 
     const DEFAULT_URLS = {
@@ -199,8 +194,6 @@
       yt: 'https://www.youtube.com/create',
       flow: 'https://labs.google/fx/tools/flow'
     };
-
-    const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-2.5-flash'];
 
     let supabaseClient = null;
     let realtimeChannel = null;
@@ -222,8 +215,7 @@
           ...DEFAULT_CFG,
           ...parsed,
           sbUrl: normalizeSupabaseUrl(parsed.sbUrl),
-          sbKey: (parsed.sbKey || '').trim(),
-          geminiKey: (parsed.geminiKey || '').trim()
+          sbKey: (parsed.sbKey || '').trim()
         };
       } catch {
         return { ...DEFAULT_CFG };
@@ -340,12 +332,31 @@
       renderItems();
     }
 
+    function buildDefaultObs(nome, cat, dur) {
+      const produto = nome || 'produto Shopee';
+      const categoria = cat || 'Geral';
+      return [
+        `1) Gancho (0-2s): Olha o que resolve de verdade em ${categoria.toLowerCase()}.`,
+        `2) Narração: ${produto} em uso prático, direto ao ponto, sem enrolação.`,
+        `3) Cena limpa: 9:16 vertical, ${dur}s, 720p MP4 H.264, SEM texto na tela, iluminação natural.`
+      ].join('\n');
+    }
+
+    function inserirPromptPadrao() {
+      const nome = document.getElementById('prod-nome').value.trim();
+      const cat = document.getElementById('prod-cat').value.trim();
+      const dur = document.getElementById('prod-dur').value;
+      document.getElementById('prod-obs').value = buildDefaultObs(nome, cat, dur);
+      showToast('Prompt padrão aplicado!');
+    }
+
     function buildPrompts(item) {
+      const obsBase = item.obs || buildDefaultObs(item.nome, item.categoria, item.duracao);
       return {
-        gemini: `Produto: ${item.nome} | Categoria: ${item.categoria || 'Geral'} | Duração: ${item.duracao}s | Link: ${item.link || '-'}\nRegras: 9:16 vertical, 720p MP4 H.264, tela limpa (SEM texto na tela), narração natural.\nDetalhes:\n${item.obs || '-'}`,
-        muse: `Vídeo vertical 9:16 realista de ${item.duracao}s destacando o produto "${item.nome}" (${item.categoria || 'Geral'}). Destaque visual: ${item.obs || 'uso prático no dia a dia'}. Regra obrigatória: tela 100% limpa, SEM texto na tela, SEM legendas, movimento suave de câmera, iluminação natural, pronto para exportar em 720p MP4 H.264.`,
-        yt: `Checklist YouTube Create (${item.nome}):\n- Duração: ${item.duracao}s | Proporção: 9:16 vertical\n- Exportação: 720p MP4 (H.264)\n- Visual: tela limpa, SEM texto na tela\n- Destaque: ${item.obs || 'praticidade e uso real'}\n- Link Shopee: ${item.link || '-'}`,
-        flow: `Animação realista em vídeo vertical 9:16 (${item.duracao}s) do produto "${item.nome}" em uso real. Foco: ${item.obs || 'detalhes limpos e acabamento'}. Câmera suave, iluminação realista de ambiente interno, enquadramento centralizado. Sem texto, sem legendas, sem marca d'água.`
+        gemini: `Produto: ${item.nome} | Categoria: ${item.categoria || 'Geral'} | Duração: ${item.duracao}s | Link: ${item.link || '-'}\nRegras: 9:16 vertical, 720p MP4 H.264, tela limpa (SEM texto na tela), narração natural.\nDetalhes:\n${obsBase}`,
+        muse: `Vídeo vertical 9:16 realista de ${item.duracao}s destacando o produto "${item.nome}" (${item.categoria || 'Geral'}). Destaque visual: ${obsBase}. Regra obrigatória: tela 100% limpa, SEM texto na tela, SEM legendas, movimento suave de câmera, iluminação natural, pronto para exportar em 720p MP4 H.264.`,
+        yt: `Checklist YouTube Create (${item.nome}):\n- Duração: ${item.duracao}s | Proporção: 9:16 vertical\n- Exportação: 720p MP4 (H.264)\n- Visual: tela limpa, SEM texto na tela\n- Roteiro:\n${obsBase}\n- Link Shopee: ${item.link || '-'}`,
+        flow: `Animação realista em vídeo vertical 9:16 (${item.duracao}s) do produto "${item.nome}" em uso real. Foco: ${obsBase}. Câmera suave, iluminação realista de ambiente interno, enquadramento centralizado. Sem texto, sem legendas, sem marca d'água.`
       };
     }
 
@@ -422,95 +433,18 @@
       `).join('');
     }
 
-    async function chamarGemini(apiKey, prompt) {
-      let ultimoErro = 'Resposta vazia da API.';
-      for (const model of GEMINI_MODELS) {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-          }
-        );
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          ultimoErro = data?.error?.message || `HTTP ${res.status} (${model})`;
-          console.error(`Gemini API (${model}):`, data);
-          if (res.status === 404) continue;
-          throw new Error(ultimoErro);
-        }
-        const texto = data?.candidates?.[0]?.content?.parts
-          ?.map(p => p?.text || '')
-          .join('\n')
-          .trim();
-        if (texto) return texto;
-        ultimoErro = `Sem texto em candidates (${model})`;
-      }
-      throw new Error(ultimoErro);
-    }
-
-    async function gerarPromptIA() {
-      const cfg = getCfg();
+    document.getElementById('form-video').addEventListener('submit', async e => {
+      e.preventDefault();
       const nome = document.getElementById('prod-nome').value.trim();
       const cat = document.getElementById('prod-cat').value.trim();
       const dur = document.getElementById('prod-dur').value;
-      const obsEl = document.getElementById('prod-obs');
-      const obsAtual = obsEl.value.trim();
-
-      if (!nome) {
-        showToast('Digite o nome do produto primeiro.');
-        document.getElementById('prod-nome').focus();
-        return;
-      }
-      if (!cfg.geminiKey) {
-        showToast('Cole sua Gemini API Key em Configurações.');
-        alert('Falta a Gemini API Key em Configurações (API).');
-        return;
-      }
-
-      const btn = document.getElementById('btn-gerar-ia');
-      const textoOriginal = btn ? btn.textContent : 'Gerar Prompt com IA (Gemini)';
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Gerando...';
-      }
-      showToast('Gerando prompt com IA...');
-
-      const prompt = `Crie um texto curto e direto em português para vídeo vertical Shopee (${dur}s, 9:16, 720p H.264, tela limpa SEM texto na tela).
-Produto: ${nome}
-Categoria: ${cat || 'Geral'}
-Info extra: ${obsAtual || '-'}
-Entregue apenas:
-1) Gancho de abertura (0-2s)
-2) Narração natural curta
-3) Prompt visual realista para Flow/Muse`;
-
-      try {
-        const texto = await chamarGemini(cfg.geminiKey, prompt);
-        obsEl.value = texto;
-        showToast('Prompt gerado pela IA!');
-      } catch (e) {
-        console.error(e);
-        const msg = e?.message || 'Erro de conexão com a Gemini API.';
-        showToast('Erro Gemini: ' + msg);
-        alert('Erro Gemini API: ' + msg);
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = textoOriginal;
-        }
-      }
-    }
-
-    document.getElementById('form-video').addEventListener('submit', async e => {
-      e.preventDefault();
+      const obsRaw = document.getElementById('prod-obs').value.trim();
       const payload = {
-        nome: document.getElementById('prod-nome').value.trim(),
-        categoria: document.getElementById('prod-cat').value.trim(),
-        duracao: document.getElementById('prod-dur').value,
+        nome,
+        categoria: cat,
+        duracao: dur,
         link: document.getElementById('prod-link').value.trim(),
-        obs: document.getElementById('prod-obs').value.trim()
+        obs: obsRaw || buildDefaultObs(nome, cat, dur)
       };
 
       if (supabaseClient) {
@@ -548,7 +482,6 @@ Entregue apenas:
       const cfg = getCfg();
       document.getElementById('cfg-sb-url').value = cfg.sbUrl;
       document.getElementById('cfg-sb-key').value = cfg.sbKey;
-      document.getElementById('cfg-gemini-key').value = cfg.geminiKey;
 
       const urls = getUrls();
       document.getElementById('url-gemini').value = urls.gemini;
@@ -560,8 +493,7 @@ Entregue apenas:
     function salvarConfig() {
       const cfg = {
         sbUrl: normalizeSupabaseUrl(document.getElementById('cfg-sb-url').value),
-        sbKey: document.getElementById('cfg-sb-key').value.trim(),
-        geminiKey: document.getElementById('cfg-gemini-key').value.trim()
+        sbKey: document.getElementById('cfg-sb-key').value.trim()
       };
       document.getElementById('cfg-sb-url').value = cfg.sbUrl;
       localStorage.setItem(STORAGE_CFG, JSON.stringify(cfg));
