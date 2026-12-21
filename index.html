@@ -182,7 +182,7 @@
   <div id="toast" class="toast">Copiado!</div>
 
   <script>
-    const STORAGE_CFG = 'shopee_radar_cfg_v2';
+    const STORAGE_CFG = 'shopee_radar_cfg_v3';
     const STORAGE_URLS = 'shopee_radar_urls_v1';
     const STORAGE_LOCAL_ITEMS = 'shopee_radar_items_v1';
 
@@ -202,9 +202,24 @@
     let supabaseClient = null;
     let currentItems = [];
 
+    function normalizeSupabaseUrl(value) {
+      const cleaned = (value || '').trim().replace(/\/+$/, '');
+      if (/^https?:\/\/.+/i.test(cleaned)) {
+        return cleaned;
+      }
+      return DEFAULT_CFG.sbUrl;
+    }
+
     function getCfg() {
       const raw = localStorage.getItem(STORAGE_CFG);
-      return raw ? { ...DEFAULT_CFG, ...JSON.parse(raw) } : DEFAULT_CFG;
+      const parsed = raw ? JSON.parse(raw) : {};
+      return {
+        ...DEFAULT_CFG,
+        ...parsed,
+        sbUrl: normalizeSupabaseUrl(parsed.sbUrl),
+        sbKey: (parsed.sbKey || '').trim(),
+        geminiKey: (parsed.geminiKey || '').trim()
+      };
     }
 
     function getUrls() {
@@ -232,7 +247,10 @@
 
     async function initSupabase() {
       const cfg = getCfg();
-      if (!cfg.sbUrl || !cfg.sbKey) {
+      const sbUrl = normalizeSupabaseUrl(cfg.sbUrl);
+      const sbKey = (cfg.sbKey || '').trim();
+
+      if (!sbKey) {
         setStatus('Modo local — cole a Publishable key em Configurações (API)');
         const raw = localStorage.getItem(STORAGE_LOCAL_ITEMS);
         currentItems = raw ? JSON.parse(raw) : [];
@@ -244,7 +262,7 @@
         if (!window.supabase || !window.supabase.createClient) {
           throw new Error('SDK do Supabase não carregou');
         }
-        supabaseClient = window.supabase.createClient(cfg.sbUrl, cfg.sbKey);
+        supabaseClient = window.supabase.createClient(sbUrl, sbKey);
         await loadItems();
         supabaseClient
           .channel('produtos-sync')
@@ -260,220 +278,4 @@
     }
 
     async function loadItems() {
-      if (!supabaseClient) return;
-      const { data, error } = await supabaseClient
-        .from('produtos')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (error) {
-        setStatus('Erro ao ler tabela produtos: ' + error.message);
-        console.error(error);
-        return;
-      }
-      currentItems = data || [];
-      renderItems();
-    }
-
-    function buildPrompts(item) {
-      return {
-        gemini: `Produto: ${item.nome} | Categoria: ${item.categoria || 'Geral'} | Duração: ${item.duracao}s | Link: ${item.link || '-'}\nRegras: 9:16 vertical, 720p MP4 H.264, tela limpa (SEM texto na tela), narração natural.\nDetalhes:\n${item.obs || '-'}`,
-        muse: `Vídeo vertical 9:16 realista de ${item.duracao}s destacando o produto "${item.nome}" (${item.categoria || 'Geral'}). Destaque visual: ${item.obs || 'uso prático no dia a dia'}. Regra obrigatória: tela 100% limpa, SEM texto na tela, SEM legendas, movimento suave de câmera, iluminação natural, pronto para exportar em 720p MP4 H.264.`,
-        yt: `Checklist YouTube Create (${item.nome}):\n- Duração: ${item.duracao}s | Proporção: 9:16 vertical\n- Exportação: 720p MP4 (H.264)\n- Visual: tela limpa, SEM texto na tela\n- Destaque: ${item.obs || 'praticidade e uso real'}\n- Link Shopee: ${item.link || '-'}`,
-        flow: `Animação realista em vídeo vertical 9:16 (${item.duracao}s) do produto "${item.nome}" em uso real. Foco: ${item.obs || 'detalhes limpos e acabamento'}. Câmera suave, iluminação realista de ambiente interno, enquadramento centralizado. Sem texto, sem legendas, sem marca d'água.`
-      };
-    }
-
-    function copyAndOpen(text, url, label) {
-      navigator.clipboard.writeText(text).then(() => {
-        showToast(`Prompt ${label} copiado!`);
-        if (url) window.open(url, '_blank');
-      }).catch(() => {
-        prompt(`Copie o prompt para ${label}:`, text);
-        if (url) window.open(url, '_blank');
-      });
-    }
-
-    function triggerPlatform(id, platform) {
-      const item = currentItems.find(x => x.id === id);
-      if (!item) return;
-      const prompts = buildPrompts(item);
-      const urls = getUrls();
-      const map = {
-        gemini: ['Gemini', prompts.gemini, urls.gemini],
-        muse: ['Muse', prompts.muse, urls.muse],
-        yt: ['YouTube Create', prompts.yt, urls.yt],
-        flow: ['Flow', prompts.flow, urls.flow]
-      };
-      const [label, text, url] = map[platform];
-      copyAndOpen(text, url, label);
-    }
-
-    function copyLink(link) {
-      if (!link) return showToast('Sem link cadastrado.');
-      navigator.clipboard.writeText(link).then(() => showToast('Link Shopee copiado!'));
-    }
-
-    async function deleteItem(id) {
-      if (!confirm('Remover este produto da fila?')) return;
-      if (supabaseClient) {
-        const { error } = await supabaseClient.from('produtos').delete().eq('id', id);
-        if (error) return showToast('Erro ao excluir.');
-        showToast('Excluído da nuvem!');
-        loadItems();
-      } else {
-        currentItems = currentItems.filter(x => x.id !== id);
-        localStorage.setItem(STORAGE_LOCAL_ITEMS, JSON.stringify(currentItems));
-        renderItems();
-      }
-    }
-
-    function renderItems() {
-      const container = document.getElementById('lista-videos');
-      if (!currentItems.length) {
-        container.innerHTML = '<div class="card"><p style="margin:0;color:var(--muted);">Nenhum produto na fila. Use a aba "+ Novo Vídeo".</p></div>';
-        return;
-      }
-      container.innerHTML = currentItems.map(item => `
-        <div class="card">
-          <div class="item-header">
-            <div>
-              <h3 style="margin:0 0 6px;">${item.nome}</h3>
-              <span class="badge">${item.categoria || 'Geral'}</span>
-              <span class="badge">${item.duracao}s • 9:16</span>
-              <span class="badge">720p H.264</span>
-            </div>
-            <button class="btn btn-danger" onclick="deleteItem(${item.id})">Excluir</button>
-          </div>
-          ${item.obs ? `<p style="font-size:0.86rem;color:var(--muted);margin:10px 0 0;white-space:pre-line;">${item.obs}</p>` : ''}
-          <div class="actions-row">
-            <button class="btn btn-gemini" onclick="triggerPlatform(${item.id}, 'gemini')">Gemini</button>
-            <button class="btn btn-muse" onclick="triggerPlatform(${item.id}, 'muse')">Muse</button>
-            <button class="btn btn-yt" onclick="triggerPlatform(${item.id}, 'yt')">YouTube Create</button>
-            <button class="btn btn-flow" onclick="triggerPlatform(${item.id}, 'flow')">Flow</button>
-            <button class="btn btn-ghost" onclick="copyLink('${item.link || ''}')">Copiar Link</button>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    async function gerarPromptIA() {
-      const cfg = getCfg();
-      const nome = document.getElementById('prod-nome').value.trim();
-      const cat = document.getElementById('prod-cat').value.trim();
-      const dur = document.getElementById('prod-dur').value;
-      const obsAtual = document.getElementById('prod-obs').value.trim();
-
-      if (!nome) return showToast('Digite o nome do produto primeiro.');
-      if (!cfg.geminiKey) return showToast('Cole sua Gemini API Key em Configurações.');
-
-      showToast('Gerando prompt com IA...');
-      const prompt = `Crie um texto curto e direto em português para vídeo vertical Shopee (${dur}s, 9:16, 720p H.264, tela limpa SEM texto na tela).
-Produto: ${nome}
-Categoria: ${cat || 'Geral'}
-Info extra: ${obsAtual || '-'}
-Entregue apenas:
-1) Gancho de abertura (0-2s)
-2) Narração natural curta
-3) Prompt visual realista para Flow/Muse`;
-
-      try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${cfg.geminiKey}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-        });
-        const data = await res.json();
-        const texto = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (texto) {
-          document.getElementById('prod-obs').value = texto;
-          showToast('Prompt gerado pela IA!');
-        } else {
-          showToast('Não foi possível gerar. Verifique a chave.');
-        }
-      } catch (e) {
-        console.error(e);
-        showToast('Erro de conexão com a Gemini API.');
-      }
-    }
-
-    document.getElementById('form-video').addEventListener('submit', async e => {
-      e.preventDefault();
-      const payload = {
-        nome: document.getElementById('prod-nome').value.trim(),
-        categoria: document.getElementById('prod-cat').value.trim(),
-        duracao: document.getElementById('prod-dur').value,
-        link: document.getElementById('prod-link').value.trim(),
-        obs: document.getElementById('prod-obs').value.trim()
-      };
-
-      if (supabaseClient) {
-        const { error } = await supabaseClient.from('produtos').insert([payload]);
-        if (error) {
-          console.error(error);
-          return showToast('Erro ao salvar no Supabase.');
-        }
-        showToast('Salvo na nuvem!');
-        await loadItems();
-      } else {
-        payload.id = Date.now();
-        currentItems.unshift(payload);
-        localStorage.setItem(STORAGE_LOCAL_ITEMS, JSON.stringify(currentItems));
-        renderItems();
-        showToast('Salvo localmente!');
-      }
-      e.target.reset();
-      openTab('videos', document.querySelectorAll('.tab-btn')[0]);
-    });
-
-    function exportarCSV() {
-      const header = 'id,item,categoria,link_afiliado,duracao_s,clipe_base,audio_narracao,musica_fundo\n';
-      const rows = currentItems.map(i =>
-        `${i.id},"${(i.nome || '').replace(/"/g, '""')}","${(i.categoria || 'Geral').replace(/"/g, '""')}",${i.link || ''},${i.duracao || 12},clip_${i.id}.mp4,voz_${i.id}.mp3,bg_suave.mp3`
-      ).join('\n');
-      const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'itens_dia.csv';
-      a.click();
-    }
-
-    function loadForms() {
-      const cfg = getCfg();
-      document.getElementById('cfg-sb-url').value = cfg.sbUrl;
-      document.getElementById('cfg-sb-key').value = cfg.sbKey;
-      document.getElementById('cfg-gemini-key').value = cfg.geminiKey;
-
-      const urls = getUrls();
-      document.getElementById('url-gemini').value = urls.gemini;
-      document.getElementById('url-muse').value = urls.muse;
-      document.getElementById('url-yt').value = urls.yt;
-      document.getElementById('url-flow').value = urls.flow;
-    }
-
-    function salvarConfig() {
-      const cfg = {
-        sbUrl: document.getElementById('cfg-sb-url').value.trim(),
-        sbKey: document.getElementById('cfg-sb-key').value.trim(),
-        geminiKey: document.getElementById('cfg-gemini-key').value.trim()
-      };
-      localStorage.setItem(STORAGE_CFG, JSON.stringify(cfg));
-      showToast('Configurações salvas!');
-      initSupabase();
-    }
-
-    function salvarUrls() {
-      const urls = {
-        gemini: document.getElementById('url-gemini').value.trim() || DEFAULT_URLS.gemini,
-        muse: document.getElementById('url-muse').value.trim() || DEFAULT_URLS.muse,
-        yt: document.getElementById('url-yt').value.trim() || DEFAULT_URLS.yt,
-        flow: document.getElementById('url-flow').value.trim() || DEFAULT_URLS.flow
-      };
-      localStorage.setItem(STORAGE_URLS, JSON.stringify(urls));
-      showToast('Links atualizados!');
-    }
-
-    loadForms();
-    initSupabase();
-  </script>
-</body>
-</html>
+      if (!supabaseClient) return
