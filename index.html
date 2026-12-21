@@ -51,6 +51,7 @@
       border: none; border-radius: 8px; padding: 9px 12px; font-size: 0.85rem;
       font-weight: 600; cursor: pointer; color: #fff; display: inline-flex; align-items: center; gap: 6px;
     }
+    .btn:disabled { opacity: 0.65; cursor: not-allowed; }
     .btn-primary { background: var(--primary); }
     .btn-primary:hover { background: var(--primary-hover); }
     .btn-gemini { background: #2563eb; }
@@ -134,7 +135,7 @@
             <textarea id="prod-obs" rows="4" placeholder="Ex: Fecha embalagem em 2 segundos, compacto, ótimo custo-benefício"></textarea>
           </div>
           <div class="actions-row">
-            <button type="button" class="btn btn-muse" onclick="gerarPromptIA()">Gerar Prompt com IA (Gemini)</button>
+            <button type="button" id="btn-gerar-ia" class="btn btn-muse" onclick="gerarPromptIA()">Gerar Prompt com IA (Gemini)</button>
             <button type="submit" class="btn btn-primary">Salvar na Nuvem</button>
           </div>
         </form>
@@ -198,6 +199,8 @@
       yt: 'https://www.youtube.com/create',
       flow: 'https://labs.google/fx/tools/flow'
     };
+
+    const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
 
     let supabaseClient = null;
     let realtimeChannel = null;
@@ -419,17 +422,61 @@
       `).join('');
     }
 
+    async function chamarGemini(apiKey, prompt) {
+      let ultimoErro = 'Resposta vazia da API.';
+      for (const model of GEMINI_MODELS) {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+          }
+        );
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          ultimoErro = data?.error?.message || `HTTP ${res.status} (${model})`;
+          console.error(`Gemini API (${model}):`, data);
+          if (res.status === 404) continue;
+          throw new Error(ultimoErro);
+        }
+        const texto = data?.candidates?.[0]?.content?.parts
+          ?.map(p => p?.text || '')
+          .join('\n')
+          .trim();
+        if (texto) return texto;
+        ultimoErro = `Sem texto em candidates (${model})`;
+      }
+      throw new Error(ultimoErro);
+    }
+
     async function gerarPromptIA() {
       const cfg = getCfg();
       const nome = document.getElementById('prod-nome').value.trim();
       const cat = document.getElementById('prod-cat').value.trim();
       const dur = document.getElementById('prod-dur').value;
-      const obsAtual = document.getElementById('prod-obs').value.trim();
+      const obsEl = document.getElementById('prod-obs');
+      const obsAtual = obsEl.value.trim();
 
-      if (!nome) return showToast('Digite o nome do produto primeiro.');
-      if (!cfg.geminiKey) return showToast('Cole sua Gemini API Key em Configurações.');
+      if (!nome) {
+        showToast('Digite o nome do produto primeiro.');
+        document.getElementById('prod-nome').focus();
+        return;
+      }
+      if (!cfg.geminiKey) {
+        showToast('Cole sua Gemini API Key em Configurações.');
+        alert('Falta a Gemini API Key em Configurações (API).');
+        return;
+      }
 
+      const btn = document.getElementById('btn-gerar-ia');
+      const textoOriginal = btn ? btn.textContent : 'Gerar Prompt com IA (Gemini)';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Gerando...';
+      }
       showToast('Gerando prompt com IA...');
+
       const prompt = `Crie um texto curto e direto em português para vídeo vertical Shopee (${dur}s, 9:16, 720p H.264, tela limpa SEM texto na tela).
 Produto: ${nome}
 Categoria: ${cat || 'Geral'}
@@ -440,22 +487,19 @@ Entregue apenas:
 3) Prompt visual realista para Flow/Muse`;
 
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${cfg.geminiKey}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-        });
-        const data = await res.json();
-        const texto = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (texto) {
-          document.getElementById('prod-obs').value = texto;
-          showToast('Prompt gerado pela IA!');
-        } else {
-          showToast('Não foi possível gerar. Verifique a chave.');
-        }
+        const texto = await chamarGemini(cfg.geminiKey, prompt);
+        obsEl.value = texto;
+        showToast('Prompt gerado pela IA!');
       } catch (e) {
         console.error(e);
-        showToast('Erro de conexão com a Gemini API.');
+        const msg = e?.message || 'Erro de conexão com a Gemini API.';
+        showToast('Erro Gemini: ' + msg);
+        alert('Erro Gemini API: ' + msg);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = textoOriginal;
+        }
       }
     }
 
