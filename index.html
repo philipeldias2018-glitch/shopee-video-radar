@@ -17,6 +17,7 @@
       --accent: #7c3aed;
       --success: #16a34a;
       --danger: #dc2626;
+      --warn: #d97706;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
@@ -34,6 +35,12 @@
       padding: 9px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.88rem;
     }
     .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .filter-bar { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+    .filter-btn {
+      background: #1e293b; color: #cbd5e1; border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 999px; cursor: pointer; font-size: 0.78rem; font-weight: 600;
+    }
+    .filter-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
     .panel { display: none; }
     .panel.active { display: block; }
     .card {
@@ -48,24 +55,28 @@
       border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 0.9rem;
     }
     .btn {
-      border: none; border-radius: 8px; padding: 9px 12px; font-size: 0.85rem;
+      border: none; border-radius: 8px; padding: 8px 11px; font-size: 0.82rem;
       font-weight: 600; cursor: pointer; color: #fff; display: inline-flex; align-items: center; gap: 6px;
     }
     .btn:disabled { opacity: 0.65; cursor: not-allowed; }
     .btn-primary { background: var(--primary); }
     .btn-primary:hover { background: var(--primary-hover); }
-    .btn-gemini { background: #2563eb; }
     .btn-muse { background: #7c3aed; }
     .btn-yt { background: #dc2626; }
     .btn-flow { background: #0d9488; }
     .btn-success { background: var(--success); }
     .btn-danger { background: var(--danger); }
     .btn-ghost { background: #334155; color: #f1f5f9; }
-    .actions-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-    .item-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .actions-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .item-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+    .header-right { display: flex; align-items: center; gap: 8px; }
+    .status-select {
+      width: auto; padding: 6px 8px; font-size: 0.78rem; font-weight: 600;
+      border-radius: 8px; background: #0f172a; color: #f8fafc; border: 1px solid #475569;
+    }
     .badge {
       font-size: 0.72rem; padding: 3px 8px; border-radius: 999px;
-      background: #334155; color: #e2e8f0; margin-right: 6px;
+      background: #334155; color: #e2e8f0; margin-right: 4px; display: inline-block; margin-top: 4px;
     }
     .status-bar {
       font-size: 0.8rem; color: var(--muted); margin-bottom: 12px;
@@ -100,6 +111,13 @@
 
     <!-- LISTA DE VÍDEOS -->
     <div id="tab-videos" class="panel active">
+      <div class="filter-bar">
+        <button class="filter-btn active" onclick="setFilter('Todos', this)">Todos</button>
+        <button class="filter-btn" onclick="setFilter('Na Fila', this)">Na Fila</button>
+        <button class="filter-btn" onclick="setFilter('Gerado (IA)', this)">Gerado (IA)</button>
+        <button class="filter-btn" onclick="setFilter('Editado (720p)', this)">Editado (720p)</button>
+        <button class="filter-btn" onclick="setFilter('Postado', this)">Postado</button>
+      </div>
       <div id="lista-videos"></div>
     </div>
 
@@ -126,16 +144,24 @@
               </select>
             </div>
             <div>
-              <label>Link Afiliado Shopee</label>
-              <input id="prod-link" type="url" placeholder="https://s.shopee.com.br/..." />
+              <label>Tipo de Gancho (0-2s)</label>
+              <select id="prod-gancho">
+                <option value="dor" selected>Dor / Problema</option>
+                <option value="curiosidade">Curiosidade</option>
+                <option value="economia">Economia / Custo-benefício</option>
+              </select>
             </div>
+          </div>
+          <div style="margin-top:10px;">
+            <label>Link Afiliado Shopee</label>
+            <input id="prod-link" type="url" placeholder="https://s.shopee.com.br/..." />
           </div>
           <div style="margin-top:10px;">
             <label>Observações / Roteiro & Prompt (se deixar vazio, aplica o padrão automaticamente)</label>
             <textarea id="prod-obs" rows="4" placeholder="Ex: Fecha embalagem em 2 segundos, compacto, ótimo custo-benefício"></textarea>
           </div>
           <div class="actions-row">
-            <button type="button" class="btn btn-muse" onclick="inserirPromptPadrao()">Inserir Prompt Padrão</button>
+            <button type="button" class="btn btn-muse" onclick="inserirPromptPadrao()">Gerar Prompt Padrão</button>
             <button type="submit" id="btn-salvar-nuvem" class="btn btn-primary">Salvar na Nuvem</button>
           </div>
         </form>
@@ -164,10 +190,9 @@
       <div class="card">
         <h3 style="margin-top:0;">Links das Plataformas (1 Clique)</h3>
         <div style="display:grid; gap:10px;">
-          <div><label>Gemini</label><input id="url-gemini" type="url" /></div>
+          <div><label>Flow</label><input id="url-flow" type="url" /></div>
           <div><label>Muse</label><input id="url-muse" type="url" /></div>
           <div><label>YouTube Create</label><input id="url-yt" type="url" /></div>
-          <div><label>Flow</label><input id="url-flow" type="url" /></div>
         </div>
         <div class="actions-row">
           <button class="btn btn-success" onclick="salvarUrls()">Salvar Links</button>
@@ -183,13 +208,14 @@
     const STORAGE_URLS = 'shopee_radar_urls_v1';
     const STORAGE_LOCAL_ITEMS = 'shopee_radar_items_v1';
 
+    const STATUS_OPTIONS = ['Na Fila', 'Gerado (IA)', 'Editado (720p)', 'Postado'];
+
     const DEFAULT_CFG = {
       sbUrl: 'https://uybyfpbtdsqxeueutxyy.supabase.co',
       sbKey: ''
     };
 
     const DEFAULT_URLS = {
-      gemini: 'https://gemini.google.com/',
       muse: 'https://muse.ai/',
       yt: 'https://www.youtube.com/create',
       flow: 'https://labs.google/fx/tools/flow'
@@ -198,12 +224,11 @@
     let supabaseClient = null;
     let realtimeChannel = null;
     let currentItems = [];
+    let currentFilter = 'Todos';
 
     function normalizeSupabaseUrl(value) {
       const cleaned = (value || '').trim().replace(/\/+$/, '');
-      if (/^https?:\/\/.+/i.test(cleaned)) {
-        return cleaned;
-      }
+      if (/^https?:\/\/.+/i.test(cleaned)) return cleaned;
       return DEFAULT_CFG.sbUrl;
     }
 
@@ -235,7 +260,7 @@
       const t = document.getElementById('toast');
       t.textContent = msg;
       t.style.display = 'block';
-      setTimeout(() => (t.style.display = 'none'), 2600);
+      setTimeout(() => (t.style.display = 'none'), 2400);
     }
 
     function openTab(tabName, btn) {
@@ -243,6 +268,13 @@
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       document.getElementById('tab-' + tabName).classList.add('active');
       if (btn) btn.classList.add('active');
+    }
+
+    function setFilter(status, btn) {
+      currentFilter = status;
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderItems();
     }
 
     function setStatus(text) {
@@ -275,24 +307,19 @@
 
       let settled = false;
       const timer = setTimeout(() => {
-        if (!settled) {
-          setStatus('Tempo esgotado ao conectar — verifique rede/extensões ou chave');
-        }
+        if (!settled) setStatus('Tempo esgotado ao conectar — verifique rede/extensões ou chave');
       }, 8000);
 
       try {
         if (!window.supabase || !window.supabase.createClient) {
           throw new Error('SDK do Supabase não carregou');
         }
-
         if (realtimeChannel && supabaseClient) {
           supabaseClient.removeChannel(realtimeChannel);
           realtimeChannel = null;
         }
-
         supabaseClient = window.supabase.createClient(sbUrl, sbKey);
         await loadItems();
-
         settled = true;
         clearTimeout(timer);
         setStatus('Conectado ao Supabase (aguardando Realtime...)');
@@ -303,11 +330,8 @@
             loadItems();
           })
           .subscribe((status) => {
-            if (status === 'SUBSCRIBED') {
-              setStatus('Sincronizado em tempo real (Supabase)');
-            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-              setStatus('Conectado ao Supabase (Realtime offline)');
-            }
+            if (status === 'SUBSCRIBED') setStatus('Sincronizado em tempo real (Supabase)');
+            else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setStatus('Conectado ao Supabase (Realtime offline)');
           });
       } catch (err) {
         settled = true;
@@ -329,15 +353,20 @@
         console.error(error);
         return;
       }
-      currentItems = data || [];
+      currentItems = (data || []).map(i => ({ ...i, status: i.status || 'Na Fila' }));
       renderItems();
     }
 
-    function buildDefaultObs(nome, cat, dur) {
+    function buildDefaultObs(nome, cat, dur, tipoGancho = 'dor') {
       const produto = nome || 'produto Shopee';
-      const categoria = cat || 'Geral';
+      const categoria = (cat || 'Geral').toLowerCase();
+      const ganchos = {
+        dor: `1) Gancho (0-2s): Quem precisa resolver ${categoria} rápido costuma errar no básico.`,
+        curiosidade: `1) Gancho (0-2s): Olha o que esse ${produto} faz em poucos segundos no dia a dia.`,
+        economia: `1) Gancho (0-2s): Achado de ótimo custo-benefício em ${categoria} que realmente entrega.`
+      };
       return [
-        `1) Gancho (0-2s): Quem precisa resolver ${categoria.toLowerCase()} rápido costuma errar no básico.`,
+        ganchos[tipoGancho] || ganchos.dor,
         `2) Demonstração: ${produto} em uso contínuo, ângulo limpo, sem cortes bruscos e sem texto na tela.`,
         `3) Fecho (${dur}s): Acabamento prático para o dia a dia; confira o link na descrição. (9:16, 720p H.264)`
       ].join('\n');
@@ -347,18 +376,24 @@
       const nome = document.getElementById('prod-nome').value.trim();
       const cat = document.getElementById('prod-cat').value.trim();
       const dur = Number(document.getElementById('prod-dur').value) || 12;
-      document.getElementById('prod-obs').value = buildDefaultObs(nome, cat, dur);
+      const gancho = document.getElementById('prod-gancho').value;
+      document.getElementById('prod-obs').value = buildDefaultObs(nome, cat, dur, gancho);
       showToast('Prompt padrão aplicado!');
     }
 
     function buildPrompts(item) {
       const obsBase = item.obs || buildDefaultObs(item.nome, item.categoria, item.duracao);
       return {
-        gemini: `Produto: ${item.nome} | Categoria: ${item.categoria || 'Geral'} | Duração: ${item.duracao}s | Link: ${item.link || '-'}\nRegras: 9:16 vertical, 720p MP4 H.264, tela limpa (SEM texto na tela), narração natural.\nDetalhes:\n${obsBase}`,
-        muse: `Vídeo vertical 9:16 realista de ${item.duracao}s destacando o produto "${item.nome}" (${item.categoria || 'Geral'}). Destaque visual: ${obsBase}. Regra obrigatória: tela 100% limpa, SEM texto na tela, SEM legendas, movimento suave de câmera, iluminação natural, pronto para exportar em 720p MP4 H.264.`,
-        yt: `Checklist YouTube Create (${item.nome}):\n- Duração: ${item.duracao}s | Proporção: 9:16 vertical\n- Exportação: 720p MP4 (H.264)\n- Visual: tela limpa, SEM texto na tela\n- Roteiro:\n${obsBase}\n- Link Shopee: ${item.link || '-'}`,
-        flow: `Animação realista em vídeo vertical 9:16 (${item.duracao}s) do produto "${item.nome}" em uso real. Foco: ${obsBase}. Câmera suave, iluminação realista de ambiente interno, enquadramento centralizado. Sem texto, sem legendas, sem marca d'água.`
+        roteiro: obsBase,
+        visual: `Animação realista em vídeo vertical 9:16 (${item.duracao}s) do produto "${item.nome}" (${item.categoria || 'Geral'}) em uso real. ${obsBase} Câmera suave, iluminação realista, enquadramento centralizado. Regra obrigatória: tela 100% limpa, SEM texto na tela, SEM legendas, SEM marca d'água. Exportar em 720p MP4 H.264.`,
+        yt: `Checklist YouTube Create (${item.nome}):\n- Duração: ${item.duracao}s | Proporção: 9:16 vertical\n- Exportação: 720p MP4 (H.264)\n- Visual: tela limpa, SEM texto na tela\n- Roteiro:\n${obsBase}\n- Link Shopee: ${item.link || '-'}`
       };
+    }
+
+    function copyOnly(text, label) {
+      navigator.clipboard.writeText(text)
+        .then(() => showToast(`${label} copiado!`))
+        .catch(() => prompt(`Copie ${label}:`, text));
     }
 
     function copyAndOpen(text, url, label) {
@@ -371,24 +406,44 @@
       });
     }
 
-    function triggerPlatform(id, platform) {
+    function triggerAction(id, action) {
       const item = currentItems.find(x => x.id === id);
       if (!item) return;
-      const prompts = buildPrompts(item);
+      const p = buildPrompts(item);
       const urls = getUrls();
-      const map = {
-        gemini: ['Gemini', prompts.gemini, urls.gemini],
-        muse: ['Muse', prompts.muse, urls.muse],
-        yt: ['YouTube Create', prompts.yt, urls.yt],
-        flow: ['Flow', prompts.flow, urls.flow]
-      };
-      const [label, text, url] = map[platform];
-      copyAndOpen(text, url, label);
+      if (action === 'roteiro') return copyOnly(p.roteiro, 'Roteiro');
+      if (action === 'visual') return copyOnly(p.visual, 'Prompt Visual');
+      if (action === 'flow') return copyAndOpen(p.visual, urls.flow, 'Flow');
+      if (action === 'muse') return copyAndOpen(p.visual, urls.muse, 'Muse');
+      if (action === 'yt') return copyAndOpen(p.yt, urls.yt, 'YouTube Create');
     }
 
     function copyLink(link) {
       if (!link) return showToast('Sem link cadastrado.');
-      navigator.clipboard.writeText(link).then(() => showToast('Link Shopee copiado!'));
+      copyOnly(link, 'Link Shopee');
+    }
+
+    async function updateStatus(id, newStatus) {
+      if (supabaseClient) {
+        const { error } = await supabaseClient
+          .from('produtos')
+          .update({ status: newStatus })
+          .eq('id', id);
+        if (error) {
+          alert('Erro ao atualizar status: ' + error.message);
+          return;
+        }
+        showToast(`Status: ${newStatus}`);
+        await loadItems();
+      } else {
+        const item = currentItems.find(x => x.id === id);
+        if (item) {
+          item.status = newStatus;
+          localStorage.setItem(STORAGE_LOCAL_ITEMS, JSON.stringify(currentItems));
+          renderItems();
+          showToast(`Status: ${newStatus}`);
+        }
+      }
     }
 
     async function deleteItem(id) {
@@ -410,27 +465,38 @@
 
     function renderItems() {
       const container = document.getElementById('lista-videos');
-      if (!currentItems.length) {
-        container.innerHTML = '<div class="card"><p style="margin:0;color:var(--muted);">Nenhum produto na fila. Use a aba "+ Novo Vídeo".</p></div>';
+      const filtered = currentFilter === 'Todos'
+        ? currentItems
+        : currentItems.filter(i => (i.status || 'Na Fila') === currentFilter);
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="card"><p style="margin:0;color:var(--muted);">Nenhum produto em "${currentFilter}".</p></div>`;
         return;
       }
-      container.innerHTML = currentItems.map(item => `
+
+      container.innerHTML = filtered.map(item => `
         <div class="card">
           <div class="item-header">
             <div>
-              <h3 style="margin:0 0 6px;">${item.nome}</h3>
+              <h3 style="margin:0 0 4px;">${item.nome}</h3>
               <span class="badge">${item.categoria || 'Geral'}</span>
               <span class="badge">${item.duracao}s • 9:16</span>
               <span class="badge">720p H.264</span>
             </div>
-            <button class="btn btn-danger" onclick="deleteItem(${item.id})">Excluir</button>
+            <div class="header-right">
+              <select class="status-select" onchange="updateStatus(${item.id}, this.value)">
+                ${STATUS_OPTIONS.map(s => `<option value="${s}" ${(item.status || 'Na Fila') === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+              <button class="btn btn-danger" onclick="deleteItem(${item.id})">Excluir</button>
+            </div>
           </div>
-          ${item.obs ? `<p style="font-size:0.86rem;color:var(--muted);margin:10px 0 0;white-space:pre-line;">${item.obs}</p>` : ''}
+          ${item.obs ? `<p style="font-size:0.85rem;color:var(--muted);margin:10px 0 0;white-space:pre-line;">${item.obs}</p>` : ''}
           <div class="actions-row">
-            <button class="btn btn-gemini" onclick="triggerPlatform(${item.id}, 'gemini')">Gemini</button>
-            <button class="btn btn-muse" onclick="triggerPlatform(${item.id}, 'muse')">Muse</button>
-            <button class="btn btn-yt" onclick="triggerPlatform(${item.id}, 'yt')">YouTube Create</button>
-            <button class="btn btn-flow" onclick="triggerPlatform(${item.id}, 'flow')">Flow</button>
+            <button class="btn btn-ghost" onclick="triggerAction(${item.id}, 'roteiro')">Copiar Roteiro</button>
+            <button class="btn btn-ghost" onclick="triggerAction(${item.id}, 'visual')">Copiar Visual</button>
+            <button class="btn btn-flow" onclick="triggerAction(${item.id}, 'flow')">Flow</button>
+            <button class="btn btn-muse" onclick="triggerAction(${item.id}, 'muse')">Muse</button>
+            <button class="btn btn-yt" onclick="triggerAction(${item.id}, 'yt')">YouTube Create</button>
             <button class="btn btn-ghost" onclick="copyLink('${item.link || ''}')">Copiar Link</button>
           </div>
         </div>
@@ -443,6 +509,7 @@
       const nome = document.getElementById('prod-nome').value.trim();
       const cat = document.getElementById('prod-cat').value.trim();
       const dur = Number(document.getElementById('prod-dur').value) || 12;
+      const gancho = document.getElementById('prod-gancho').value;
       const obsRaw = document.getElementById('prod-obs').value.trim();
 
       const payload = {
@@ -450,7 +517,8 @@
         categoria: cat || 'Geral',
         duracao: dur,
         link: document.getElementById('prod-link').value.trim(),
-        obs: obsRaw || buildDefaultObs(nome, cat, dur)
+        obs: obsRaw || buildDefaultObs(nome, cat, dur, gancho),
+        status: 'Na Fila'
       };
 
       if (btnSalvar) {
@@ -474,7 +542,7 @@
           }
 
           if (!data || !data.length) {
-            alert('A requisição terminou sem retornar registro. Verifique a política RLS de INSERT/SELECT na tabela produtos.');
+            alert('A requisição terminou sem retornar registro. Verifique a política RLS na tabela produtos.');
             return;
           }
 
@@ -499,9 +567,9 @@
     });
 
     function exportarCSV() {
-      const header = 'id,item,categoria,link_afiliado,duracao_s,clipe_base,audio_narracao,musica_fundo\n';
+      const header = 'id,item,categoria,status,link_afiliado,duracao_s,clipe_base,audio_narracao,musica_fundo\n';
       const rows = currentItems.map(i =>
-        `${i.id},"${(i.nome || '').replace(/"/g, '""')}","${(i.categoria || 'Geral').replace(/"/g, '""')}",${i.link || ''},${i.duracao || 12},clip_${i.id}.mp4,voz_${i.id}.mp3,bg_suave.mp3`
+        `${i.id},"${(i.nome || '').replace(/"/g, '""')}","${(i.categoria || 'Geral').replace(/"/g, '""')}","${i.status || 'Na Fila'}",${i.link || ''},${i.duracao || 12},clip_${i.id}.mp4,voz_${i.id}.mp3,bg_suave.mp3`
       ).join('\n');
       const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
@@ -516,10 +584,9 @@
       document.getElementById('cfg-sb-key').value = cfg.sbKey;
 
       const urls = getUrls();
-      document.getElementById('url-gemini').value = urls.gemini;
+      document.getElementById('url-flow').value = urls.flow;
       document.getElementById('url-muse').value = urls.muse;
       document.getElementById('url-yt').value = urls.yt;
-      document.getElementById('url-flow').value = urls.flow;
     }
 
     function salvarConfig() {
@@ -535,10 +602,9 @@
 
     function salvarUrls() {
       const urls = {
-        gemini: document.getElementById('url-gemini').value.trim() || DEFAULT_URLS.gemini,
+        flow: document.getElementById('url-flow').value.trim() || DEFAULT_URLS.flow,
         muse: document.getElementById('url-muse').value.trim() || DEFAULT_URLS.muse,
-        yt: document.getElementById('url-yt').value.trim() || DEFAULT_URLS.yt,
-        flow: document.getElementById('url-flow').value.trim() || DEFAULT_URLS.flow
+        yt: document.getElementById('url-yt').value.trim() || DEFAULT_URLS.yt
       };
       localStorage.setItem(STORAGE_URLS, JSON.stringify(urls));
       showToast('Links atualizados!');
