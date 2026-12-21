@@ -94,7 +94,7 @@
     </div>
 
     <div class="status-bar">
-      <span id="sync-status">A conectar...</span>
+      <span id="sync-status">Conectando...</span>
       <button class="btn btn-ghost" onclick="exportarCSV()">Baixar itens_dia.csv</button>
     </div>
 
@@ -145,7 +145,7 @@
     <!-- CONFIGURAÇÕES -->
     <div id="tab-config" class="panel">
       <div class="card">
-        <h3 style="margin-top:0;">Chaves de API (guardadas apenas neste navegador)</h3>
+        <h3 style="margin-top:0;">Chaves de API (salvas apenas neste navegador)</h3>
         <div style="display:grid; gap:10px;">
           <div>
             <label>Supabase Project URL</label>
@@ -157,7 +157,7 @@
           </div>
         </div>
         <div class="actions-row">
-          <button class="btn btn-success" onclick="salvarConfig()">Guardar e Ligar</button>
+          <button class="btn btn-success" onclick="salvarConfig()">Salvar e Conectar</button>
         </div>
       </div>
 
@@ -170,7 +170,7 @@
           <div><label>Flow</label><input id="url-flow" type="url" /></div>
         </div>
         <div class="actions-row">
-          <button class="btn btn-success" onclick="salvarUrls()">Guardar Links</button>
+          <button class="btn btn-success" onclick="salvarUrls()">Salvar Links</button>
         </div>
       </div>
     </div>
@@ -271,12 +271,12 @@
         return;
       }
 
-      setStatus('A ligar ao Supabase...');
+      setStatus('Conectando ao Supabase...');
 
       let settled = false;
       const timer = setTimeout(() => {
         if (!settled) {
-          setStatus('Tempo esgotado ao ligar — verifique rede/extensões ou chave');
+          setStatus('Tempo esgotado ao conectar — verifique rede/extensões ou chave');
         }
       }, 8000);
 
@@ -295,7 +295,7 @@
 
         settled = true;
         clearTimeout(timer);
-        setStatus('Ligado ao Supabase (a aguardar Realtime...)');
+        setStatus('Conectado ao Supabase (aguardando Realtime...)');
 
         realtimeChannel = supabaseClient
           .channel('produtos-sync')
@@ -306,7 +306,7 @@
             if (status === 'SUBSCRIBED') {
               setStatus('Sincronizado em tempo real (Supabase)');
             } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-              setStatus('Ligado ao Supabase (Realtime offline)');
+              setStatus('Conectado ao Supabase (Realtime offline)');
             }
           });
       } catch (err) {
@@ -337,9 +337,9 @@
       const produto = nome || 'produto Shopee';
       const categoria = cat || 'Geral';
       return [
-        `1) Gancho (0-2s): Olha o que resolve de verdade em ${categoria.toLowerCase()}.`,
-        `2) Narração: ${produto} em uso prático, direto ao ponto, sem enrolação.`,
-        `3) Cena limpa: 9:16 vertical, ${dur}s, 720p MP4 H.264, SEM texto na tela, iluminação natural.`
+        `1) Gancho (0-2s): Quem precisa resolver ${categoria.toLowerCase()} rápido costuma errar no básico.`,
+        `2) Demonstração: ${produto} em uso contínuo, ângulo limpo, sem cortes bruscos e sem texto na tela.`,
+        `3) Fecho (${dur}s): Acabamento prático para o dia a dia; confira o link na descrição. (9:16, 720p H.264)`
       ].join('\n');
     }
 
@@ -411,7 +411,7 @@
     function renderItems() {
       const container = document.getElementById('lista-videos');
       if (!currentItems.length) {
-        container.innerHTML = '<div class="card"><p style="margin:0;color:var(--muted);">Nenhum produto na fila. Use o separador "+ Novo Vídeo".</p></div>';
+        container.innerHTML = '<div class="card"><p style="margin:0;color:var(--muted);">Nenhum produto na fila. Use a aba "+ Novo Vídeo".</p></div>';
         return;
       }
       container.innerHTML = currentItems.map(item => `
@@ -455,7 +455,7 @@
 
       if (btnSalvar) {
         btnSalvar.disabled = true;
-        btnSalvar.textContent = 'A guardar...';
+        btnSalvar.textContent = 'Salvando...';
       }
 
       try {
@@ -468,24 +468,24 @@
           if (error) {
             console.error('Supabase insert error:', error);
             const detalhes = [error.message, error.details, error.hint].filter(Boolean).join(' | ');
-            alert('Erro ao guardar no Supabase: ' + detalhes);
-            showToast('Erro ao guardar no Supabase');
+            alert('Erro ao salvar no Supabase: ' + detalhes);
+            showToast('Erro ao salvar no Supabase');
             return;
           }
 
           if (!data || !data.length) {
-            alert('O pedido terminou sem devolver registo. Verifique a política RLS de INSERT/SELECT na tabela produtos.');
+            alert('A requisição terminou sem retornar registro. Verifique a política RLS de INSERT/SELECT na tabela produtos.');
             return;
           }
 
-          showToast('Guardado na nuvem!');
+          showToast('Salvo na nuvem!');
           await loadItems();
         } else {
           payload.id = Date.now();
           currentItems.unshift(payload);
           localStorage.setItem(STORAGE_LOCAL_ITEMS, JSON.stringify(currentItems));
           renderItems();
-          showToast('Guardado localmente!');
+          showToast('Salvo localmente!');
         }
 
         e.target.reset();
@@ -529,7 +529,7 @@
       };
       document.getElementById('cfg-sb-url').value = cfg.sbUrl;
       localStorage.setItem(STORAGE_CFG, JSON.stringify(cfg));
-      showToast('Configurações guardadas!');
+      showToast('Configurações salvas!');
       initSupabase();
     }
 
