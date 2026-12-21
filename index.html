@@ -345,7 +345,7 @@
     function inserirPromptPadrao() {
       const nome = document.getElementById('prod-nome').value.trim();
       const cat = document.getElementById('prod-cat').value.trim();
-      const dur = document.getElementById('prod-dur').value;
+      const dur = Number(document.getElementById('prod-dur').value) || 12;
       document.getElementById('prod-obs').value = buildDefaultObs(nome, cat, dur);
       showToast('Prompt padrão aplicado!');
     }
@@ -394,7 +394,7 @@
       if (!confirm('Remover este produto da fila?')) return;
       if (supabaseClient) {
         const { error } = await supabaseClient.from('produtos').delete().eq('id', id);
-        if (error) return showToast('Erro ao excluir.');
+        if (error) return showToast('Erro ao excluir: ' + error.message);
         showToast('Excluído da nuvem!');
         loadItems();
       } else {
@@ -437,11 +437,11 @@
       e.preventDefault();
       const nome = document.getElementById('prod-nome').value.trim();
       const cat = document.getElementById('prod-cat').value.trim();
-      const dur = document.getElementById('prod-dur').value;
+      const dur = Number(document.getElementById('prod-dur').value) || 12;
       const obsRaw = document.getElementById('prod-obs').value.trim();
       const payload = {
         nome,
-        categoria: cat,
+        categoria: cat || 'Geral',
         duracao: dur,
         link: document.getElementById('prod-link').value.trim(),
         obs: obsRaw || buildDefaultObs(nome, cat, dur)
@@ -450,7 +450,8 @@
       if (supabaseClient) {
         const { error } = await supabaseClient.from('produtos').insert([payload]);
         if (error) {
-          console.error(error);
+          console.error('Supabase insert error:', error);
+          alert('Erro ao salvar no Supabase: ' + error.message);
           return showToast('Erro ao salvar no Supabase: ' + error.message);
         }
         showToast('Salvo na nuvem!');
