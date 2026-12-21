@@ -230,12 +230,20 @@
       document.getElementById('sync-status').textContent = text;
     }
 
-    async function initSupabase() { catch (err) {
-        console.error(err);
-        setStatus('Erro Supabase: ' + (err?.message || err));
+    async function initSupabase() {
+      const cfg = getCfg();
+      if (!cfg.sbUrl || !cfg.sbKey) {
+        setStatus('Modo local — cole a Publishable key em Configurações (API)');
+        const raw = localStorage.getItem(STORAGE_LOCAL_ITEMS);
+        currentItems = raw ? JSON.parse(raw) : [];
+        renderItems();
+        return;
       }
 
       try {
+        if (!window.supabase || !window.supabase.createClient) {
+          throw new Error('SDK do Supabase não carregou');
+        }
         supabaseClient = window.supabase.createClient(cfg.sbUrl, cfg.sbKey);
         await loadItems();
         supabaseClient
@@ -247,7 +255,7 @@
         setStatus('Sincronizado em tempo real (Supabase)');
       } catch (err) {
         console.error(err);
-        setStatus('Erro ao conectar no Supabase');
+        setStatus('Erro Supabase: ' + (err?.message || err));
       }
     }
 
@@ -258,7 +266,7 @@
         .select('*')
         .order('created_at', { ascending: false });
       if (error) {
-        setStatus('Erro ao ler tabela produtos');
+        setStatus('Erro ao ler tabela produtos: ' + error.message);
         console.error(error);
         return;
       }
