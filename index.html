@@ -230,14 +230,9 @@
       document.getElementById('sync-status').textContent = text;
     }
 
-    async function initSupabase() {
-      const cfg = getCfg();
-      if (!cfg.sbUrl || !cfg.sbKey) {
-        setStatus('Modo local — cole a Publishable key em Configurações (API)');
-        const raw = localStorage.getItem(STORAGE_LOCAL_ITEMS);
-        currentItems = raw ? JSON.parse(raw) : [];
-        renderItems();
-        return;
+    async function initSupabase() { catch (err) {
+        console.error(err);
+        setStatus('Erro Supabase: ' + (err?.message || err));
       }
 
       try {
