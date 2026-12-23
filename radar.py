@@ -32,7 +32,7 @@ Responda APENAS com um array JSON válido:
 
 
 def chamar_gemini():
-    modelos = ["gemini-3.8-flash", "gemini-2.5-flash"]
+    modelos = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
     body = {
         "contents": [{"parts": [{"text": PROMPT}]}],
         "generationConfig": {
