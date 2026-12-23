@@ -17,14 +17,12 @@ SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "").strip()
 
 PROMPT = """
-Gere exatamente 5 ideias de produtos físicos para vídeos curtos de afiliado na Shopee Brasil.
-Formato de vídeo: 9:16 vertical, 10 a 15 segundos, 720p H.264, tela LIMPA (sem texto, legendas ou selos na imagem).
-Varie as categorias entre Casa, Cozinha, Organização, Limpeza e Cuidados, evitando repetir caixas de som Bluetooth genéricas.
-
-Responda APENAS com um array JSON válido (sem markdown):
+Gere exatamente 5 ideias de produtos físicos para vídeos curtos de afiliado na Shopee Brasil (9:16, 10-15s, 720p H.264, sem texto na tela).
+Varie entre Casa, Cozinha, Organização, Limpeza e Cuidados, sem repetir caixas de som Bluetooth.
+Responda APENAS com um array JSON válido:
 [
   {
-    "nome": "Nome curto do produto",
+    "nome": "Nome curto",
     "categoria": "Categoria",
     "duracao": 12,
     "obs": "1) Gancho (0-2s): ...\n2) Demonstração: ...\n3) Fecho: ..."
@@ -34,7 +32,7 @@ Responda APENAS com um array JSON válido (sem markdown):
 
 
 def chamar_gemini():
-    modelos = ["gemini-3.8-flash"]
+    modelos = ["gemini-3.8-flash", "gemini-2.5-flash"]
     body = {
         "contents": [{"parts": [{"text": PROMPT}]}],
         "generationConfig": {
@@ -44,7 +42,7 @@ def chamar_gemini():
     }
     data = None
     ultimo_erro = ""
-    max_tentativas = 8
+    max_tentativas = 5
 
     for modelo in modelos:
         url = (
@@ -60,28 +58,29 @@ def chamar_gemini():
             )
             try:
                 log(f"Chamando Gemini ({modelo}), tentativa {tentativa}/{max_tentativas}...")
-                with urllib.request.urlopen(req, timeout=60) as resp:
+                with urllib.request.urlopen(req, timeout=30) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
+                log(f"Resposta recebida de {modelo}.")
                 break
             except urllib.error.HTTPError as e:
                 detalhe = e.read().decode("utf-8", errors="ignore")
-                ultimo_erro = f"Erro na API do Gemini ({e.code}): {detalhe}"
+                ultimo_erro = f"Erro na API do Gemini ({modelo}, {e.code}): {detalhe}"
                 if e.code in (429, 500, 502, 503, 504) and tentativa < max_tentativas:
-                    espera = min(30, 5 * (2 ** (tentativa - 1))) + random.uniform(0, 3)
+                    espera = min(20, 4 * (2 ** (tentativa - 1))) + random.uniform(0, 2)
                     log(f"{modelo} indisponível ({e.code}). Nova tentativa em {espera:.1f}s...")
                     time.sleep(espera)
                     continue
                 log(ultimo_erro)
-                sys.exit(1)
+                break
             except (urllib.error.URLError, TimeoutError, OSError) as e:
-                ultimo_erro = f"Erro de rede ao chamar Gemini: {e}"
+                ultimo_erro = f"Erro de rede ao chamar {modelo}: {e}"
                 if tentativa < max_tentativas:
-                    espera = min(30, 5 * (2 ** (tentativa - 1))) + random.uniform(0, 3)
+                    espera = min(20, 4 * (2 ** (tentativa - 1))) + random.uniform(0, 2)
                     log(f"{ultimo_erro}. Nova tentativa em {espera:.1f}s...")
                     time.sleep(espera)
                     continue
                 log(ultimo_erro)
-                sys.exit(1)
+                break
         if data is not None:
             break
 
@@ -153,7 +152,7 @@ def salvar_no_supabase(itens):
     )
     try:
         log(f"Enviando {len(payload)} itens para {url}...")
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with urllib.request.urlopen(req, timeout=30) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
             criados = json.loads(raw) if raw else []
             log(f"HTTP {resp.status} | Sucesso! {len(criados)} produtos inseridos.")
