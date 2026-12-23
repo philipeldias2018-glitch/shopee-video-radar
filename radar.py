@@ -1,3 +1,17 @@
+import json
+import os
+import random
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
 def chamar_gemini():
     modelos = ["gemini-3.8-flash"]
     body = {
@@ -24,7 +38,7 @@ def chamar_gemini():
                 method="POST",
             )
             try:
-                print(
+                log(
                     f"Chamando Gemini ({modelo}), tentativa "
                     f"{tentativa}/{max_tentativas}..."
                 )
@@ -37,54 +51,52 @@ def chamar_gemini():
                 if e.code in (429, 500, 502, 503, 504) and tentativa < max_tentativas:
                     base = min(30, 5 * (2 ** (tentativa - 1)))
                     espera = base + random.uniform(0, 3)
-                    print(
+                    log(
                         f"{modelo} indisponível ({e.code}). "
                         f"Nova tentativa em {espera:.1f}s..."
                     )
                     time.sleep(espera)
                     continue
-                print(ultimo_erro)
+                log(ultimo_erro)
                 sys.exit(1)
             except (urllib.error.URLError, TimeoutError, OSError) as e:
                 ultimo_erro = f"Erro de rede ao chamar Gemini: {e}"
                 if tentativa < max_tentativas:
                     base = min(30, 5 * (2 ** (tentativa - 1)))
                     espera = base + random.uniform(0, 3)
-                    print(
-                        f"{ultimo_erro}. Nova tentativa em {espera:.1f}s..."
-                    )
+                    log(f"{ultimo_erro}. Nova tentativa em {espera:.1f}s...")
                     time.sleep(espera)
                     continue
-                print(ultimo_erro)
+                log(ultimo_erro)
                 sys.exit(1)
         if data is not None:
             break
 
     if data is None:
-        print(ultimo_erro or "Falha ao obter resposta do Gemini após tentativas.")
+        log(ultimo_erro or "Falha ao obter resposta do Gemini após tentativas.")
         sys.exit(1)
 
-    texto = (
-        data.get("candidates", [{}])[0]
-        .get("content", {})
-        .get("parts", [{}])[0]
-        .get("text", "")
-        .strip()
-    )
+    candidates = data.get("candidates") or []
+    parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
+    texto = str((parts[0].get("text") if parts else "") or "").strip()
     texto = re.sub(r"^```(?:json)?\s*", "", texto)
     texto = re.sub(r"\s*```$", "", texto).strip()
 
     try:
         itens = json.loads(texto)
     except json.JSONDecodeError as e:
-        print("Falha ao interpretar JSON retornado pelo Gemini:", e)
-        print("Texto bruto:", texto)
+        log(f"Falha ao interpretar JSON retornado pelo Gemini: {e}")
+        log(f"Texto bruto: {texto}")
         sys.exit(1)
 
     if not isinstance(itens, list) or not itens:
-        print("Resposta do Gemini não retornou uma lista válida.")
+        log("Resposta do Gemini não retornou uma lista válida.")
         sys.exit(1)
 
     itens_validos = [x for x in itens[:5] if isinstance(x, dict)]
-    print(f"Gemini retornou {len(itens_validos)} itens válidos.")
+    if not itens_validos:
+        log("Resposta do Gemini não contém objetos válidos.")
+        sys.exit(1)
+
+    log(f"Gemini retornou {len(itens_validos)} itens válidos.")
     return itens_validos
