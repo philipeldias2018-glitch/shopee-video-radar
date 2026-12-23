@@ -13,7 +13,12 @@ def log(msg):
 
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+SUPABASE_URL = (
+    os.environ.get("SUPABASE_URL", "")
+    .strip()
+    .strip("[]\"'")
+    .rstrip("/")
+)
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "").strip()
 
 PROMPT = """
@@ -25,7 +30,7 @@ Responda APENAS com um array JSON válido:
     "nome": "Nome curto",
     "categoria": "Categoria",
     "duracao": 12,
-    "obs": "1) Gancho (0-2s): ...\n2) Demonstração: ...\n3) Fecho: ..."
+    "obs": "1) Gancho (0-2s): ... | 2) Demonstração: ... | 3) Fecho: ..."
   }
 ]
 """
@@ -95,7 +100,7 @@ def chamar_gemini():
     texto = re.sub(r"\s*```$", "", texto).strip()
 
     try:
-        itens = json.loads(texto)
+        itens = json.loads(texto, strict=False)
     except json.JSONDecodeError as e:
         log(f"Falha ao interpretar JSON retornado pelo Gemini: {e}")
         log(f"Texto bruto: {texto}")
@@ -123,13 +128,14 @@ def salvar_no_supabase(itens):
         dur = item.get("duracao", 12)
         if dur not in (10, 12, 15):
             dur = 12
+        obs_limpa = re.sub(r"\s*\n+\s*", " | ", str(item.get("obs", "")).strip())
         payload.append(
             {
                 "nome": nome,
                 "categoria": str(item.get("categoria", "Geral")).strip() or "Geral",
                 "duracao": dur,
                 "link": "",
-                "obs": str(item.get("obs", "")).strip(),
+                "obs": obs_limpa,
                 "status": "Na Fila",
             }
         )
