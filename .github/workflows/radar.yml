@@ -1,0 +1,27 @@
+name: Shopee Radar Diario
+
+on:
+  schedule:
+    # Roda todo dia às 07:00 (horário de Brasília, UTC-3 = 10:00 UTC)
+    - cron: "0 10 * * *"
+  # Permite testar na hora pelo botão "Run workflow" na aba Actions
+  workflow_dispatch:
+
+jobs:
+  gerar-lista:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Executar radar.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: python radar.py
