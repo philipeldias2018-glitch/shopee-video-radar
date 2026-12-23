@@ -35,11 +35,14 @@ Regras:
 def chamar_gemini():
     url = (
         "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"gemini-2.0-flash:generateContent?key={GEMINI_API_KEY}"
+        f"gemini-3.8-flash:generateContent?key={GEMINI_API_KEY}"
     )
     body = {
         "contents": [{"parts": [{"text": PROMPT}]}],
-        "generationConfig": {"temperature": 0.9},
+        "generationConfig": {
+            "temperature": 0.9,
+            "responseMimeType": "application/json",
+        },
     }
     req = urllib.request.Request(
         url,
